@@ -395,6 +395,8 @@ struct JSRuntime {
     JSJobTagFunc *job_tag_func;
     JSEnqueueJobHook *enqueue_job_hook;
     void *job_hooks_opaque;
+    JSPromiseReactionHook *promise_reaction_hook;
+    void *promise_reaction_hook_opaque;
 
     bool module_normalize_has_attr;
     union {
@@ -2501,6 +2503,13 @@ void JS_SetJobHooks(JSRuntime *rt, JSJobTagFunc *tag_func,
     rt->job_tag_func = tag_func;
     rt->enqueue_job_hook = enqueue_hook;
     rt->job_hooks_opaque = opaque;
+}
+
+void JS_SetPromiseReactionHook(JSRuntime *rt, JSPromiseReactionHook *hook,
+                               void *opaque)
+{
+    rt->promise_reaction_hook = hook;
+    rt->promise_reaction_hook_opaque = opaque;
 }
 
 static uint64_t js_job_tag(JSRuntime *rt)
@@ -55658,6 +55667,9 @@ static int js_create_resolving_functions(JSContext *ctx, JSValue *args,
 static void promise_reaction_data_free(JSRuntime *rt,
                                        JSPromiseReactionData *rd)
 {
+    if (rt->promise_reaction_hook)
+        rt->promise_reaction_hook(rt, rd->tag, false,
+                                  rt->promise_reaction_hook_opaque);
     JS_FreeValueRT(rt, rd->resolving_funcs[0]);
     JS_FreeValueRT(rt, rd->resolving_funcs[1]);
     JS_FreeValueRT(rt, rd->handler);
@@ -56586,6 +56598,9 @@ static __exception int perform_promise_then(JSContext *ctx,
             handler = JS_UNDEFINED;
         rd->handler = js_dup(handler);
         rd->tag = js_job_tag(ctx->rt);
+        if (ctx->rt->promise_reaction_hook)
+            ctx->rt->promise_reaction_hook(ctx->rt, rd->tag, true,
+                                          ctx->rt->promise_reaction_hook_opaque);
         rd_array[i] = rd;
     }
 

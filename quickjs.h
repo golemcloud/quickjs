@@ -1266,6 +1266,14 @@ typedef void JSEnqueueJobHook(JSRuntime *rt, JSJob *job, uint64_t tag,
                               void *opaque);
 JS_EXTERN void JS_SetJobHooks(JSRuntime *rt, JSJobTagFunc *tag_func,
                               JSEnqueueJobHook *enqueue_hook, void *opaque);
+/* Observes the lifetime of promise reactions, including reactions freed by GC.
+   Install before evaluating code and keep installed until runtime destruction.
+   Like job hooks, this hook must not call into QuickJS. Each retained reaction
+   is released after its job is enqueued, or when it becomes unreachable. */
+typedef void JSPromiseReactionHook(JSRuntime *rt, uint64_t tag, bool retained,
+                                  void *opaque);
+JS_EXTERN void JS_SetPromiseReactionHook(JSRuntime *rt,
+                                       JSPromiseReactionHook *hook, void *opaque);
 /* Executes and frees the job. Returns and reports '*pctx' like
    JS_ExecutePendingJob. */
 JS_EXTERN int JS_ExecuteJob(JSRuntime *rt, JSJob *job, JSContext **pctx);
